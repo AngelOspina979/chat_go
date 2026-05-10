@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoChat — Chat en Tiempo Real</title>
+<style>
+  :root {
+    --bg: #0F172A;
+    --surface: #1E293B;
+    --surface2: #263347;
+    --border: rgba(99,179,237,0.15);
+    --blue: #60A5FA;
+    --teal: #34D399;
+    --amber: #FBBF24;
+    --pink: #F472B6;
+    --text: #E2E8F0;
+    --muted: #64748B;
+    --radius: 12px;
+  }
+  :root.light-theme {
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
+    --surface2: #F1F5F9;
+    --border: rgba(96,165,250,0.2);
+    --text: #1E293B;
+    --muted: #94A3B8;
+  }
+  * { margin:0; padding:0; box-sizing:border-box }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── LOGIN SCREEN ── */
+  #login-screen {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+  }
+  .login-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px;
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+  }
+  .login-logo {
+    font-size: 48px;
+    font-weight: 900;
+    color: var(--blue);
+    letter-spacing: -3px;
+    margin-bottom: 6px;
+  }
+  .login-sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 32px;
+  }
+  .login-card input, .login-card select {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 14px;
+    margin-bottom: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .login-card input:focus {
+    border-color: var(--blue);
+  }
+  .login-card button {
+    width: 100%;
+    padding: 13px;
+    background: var(--blue);
+    border: none;
+    border-radius: 10px;
+    color: #0F172A;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 4px;
+  }
+  .login-card button:hover { opacity: 0.9 }
+  .login-card button:active { transform: scale(0.98) }
+  .login-error {
+    color: #F87171;
+    font-size: 13px;
+    margin-top: 8px;
+    display: none;
+  }
+  .tech-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(96,165,250,0.1);
+    border: 1px solid rgba(96,165,250,0.25);
+    border-radius: 100px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: var(--blue);
+    margin-bottom: 24px;
+  }
+
+  /* ── CHAT SCREEN ── */
+  #chat-screen {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Header */
+  .chat-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+    justify-content: space-between;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .theme-toggle, .sound-toggle {
+    background: rgba(96,165,250,0.1);
+    border: 1px solid rgba(96,165,250,0.25);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.2s;
+  }
+  .theme-toggle:hover, .sound-toggle:hover {
+    background: rgba(96,165,250,0.2);
+  }
+  .user-count {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 6px 12px;
+    background: rgba(96,165,250,0.05);
+    border-radius: 6px;
+  }
+  .header-logo {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--blue);
+    letter-spacing: -1.5px;
+  }
+  .header-room {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+  }
+  .room-badge {
+    background: rgba(96,165,250,0.12);
+    border: 1px solid rgba(96,165,250,0.3);
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+  .ws-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .ws-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--teal);
+    animation: pulse-dot 2s infinite;
+  }
+  .ws-dot.off { background: #F87171; animation: none }
+  .ws-dot.reconnecting { background: #FBBF24; animation: pulse-dot 1s infinite; }
+  @keyframes pulse-dot {
+    0%,100% { opacity:1 } 50% { opacity:0.4 }
+  }
+
+  /* History messages */
+  .msg-history .msg-bubble {
+    opacity: 0.7;
+    border-left: 3px solid var(--muted);
+  }
+
+  /* Private messages */
+  .msg-bubble.private-msg {
+    background: rgba(167,139,250,0.2);
+    border: 1px solid rgba(167,139,250,0.4);
+    color: var(--text);
+  }
+  .btn-leave {
+    background: rgba(248,113,113,0.1);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 8px;
+    color: #F87171;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Chat body */
+  .chat-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 200px;
+    overflow: hidden;
+  }
+
+  /* Messages */
+  .messages-area {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+  #messages::-webkit-scrollbar { width: 4px }
+  #messages::-webkit-scrollbar-track { background: transparent }
+  #messages::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 4px }
+
+  /* Message bubbles */
+  .msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 65%;
+    gap: 3px;
+  }
+  .msg.own { align-self: flex-end; align-items: flex-end }
+  .msg.other { align-self: flex-start }
+  .msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+  .msg-avatar {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .msg-bubble {
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .msg.own .msg-bubble {
+    background: var(--blue);
+    color: #0F172A;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.other .msg-bubble {
+    background: var(--surface2);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+  .msg-time {
+    font-size: 10px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+
+  /* System messages */
+  .msg-system {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+  }
+  .msg-system::before,
+  .msg-system::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .msg-system span {
+    white-space: nowrap;
+    padding: 2px 10px;
+    background: var(--surface);
+    border-radius: 100px;
+    border: 1px solid var(--border);
+  }
+
+  /* Input area */
+  .input-area {
+    padding: 14px 20px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  #msg-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 16px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  #msg-input:focus { border-color: var(--blue) }
+  #msg-input::placeholder { color: var(--muted) }
+  #send-btn {
+    background: var(--blue);
+    border: none;
+    border-radius: 10px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    flex-shrink: 0;
+  }
+  #send-btn:hover { opacity: 0.9 }
+  #send-btn:active { transform: scale(0.95) }
+  #send-btn svg { width: 18px; height: 18px; fill: #0F172A }
+
+  /* Sidebar */
+  .sidebar {
+    border-left: 1px solid var(--border);
+    background: var(--surface);
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sidebar-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  #users-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .user-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 5px 0;
+  }
+  .user-item.clickable {
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .user-item.clickable:hover {
+    background: rgba(59,130,246,0.08);
+    border-radius: 8px;
+  }
+  .sidebar-note {
+    font-size: 12px;
+    color: var(--muted);
+    padding-top: 6px;
+    line-height: 1.4;
+  }
+  .user-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--teal);
+    flex-shrink: 0;
+  }
+
+  /* Go concepts sidebar */
+  .concepts-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .concept-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.4;
+  }
+  .concept-item:last-child { border-bottom: none }
+  .concept-kw {
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--teal);
+    background: rgba(52,211,153,0.1);
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── LOGIN ── -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="tech-tag">
+      <span style="width:6px;height:6px;border-radius:50%;background:#60A5FA"></span>
+      WebSocket · Go · Goroutines
+    </div>
+    <div class="login-logo">GoChat</div>
+    <div class="login-sub">Chat en tiempo real con Go y WebSocket</div>
+
+    <input type="text" id="input-username" placeholder="Tu nombre de usuario" maxlength="20" />
+    <input type="text" id="input-room" placeholder="Sala (ej: Go, General, DevOps)" maxlength="30" />
+    <button onclick="connect()">Entrar al chat →</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
+
+<!-- ── CHAT ── -->
+<div id="chat-screen">
+
+  <div class="chat-header">
+    <div class="header-left">
+      <div class="header-logo">💬 GoChat</div>
+      <div class="header-room">
+        <span class="room-badge" id="header-room">General</span>
+        <div class="ws-status">
+          <div class="ws-dot" id="ws-dot"></div>
+          <span id="ws-status-text">Conectado</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="user-count" id="user-count">👥 0 en la sala</div>
+      <button id="sound-toggle" class="sound-toggle" onclick="toggleSound()" title="Toggle notifications">🔔</button>
+      <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+      <button class="btn-leave" onclick="disconnect()">Salir</button>
+    </div>
+  </div>
+
+  <div class="chat-body">
+    <div class="messages-area">
+      <div id="messages"></div>
+      <div id="typing-indicator" style="display:none;padding:4px 20px;font-size:12px;color:var(--muted);font-style:italic;"></div>
+      <div class="input-area">
+        <input
+          type="text"
+          id="msg-input"
+          placeholder="Escribe un mensaje... (Tip: /pm usuario mensaje para privado)"
+          maxlength="500"
+          onkeydown="if(event.key==='Enter') sendMessage()"
+        />
+        <button id="send-btn" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div>
+        <div class="sidebar-title" style="margin-bottom:10px">En la sala</div>
+      <div id="users-list"></div>
+      <div class="sidebar-note">Haz clic en un usuario para enviarle un mensaje privado.</div>
+      </div>
+
+      <div>
+        <div class="sidebar-title" style="margin-bottom:8px">🔍 Buscar</div>
+        <input type="text" id="search-input" placeholder="Buscar en chat..." style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px" onkeyup="filterMessages()" />
+      </div>
+
+      <div>
+        <div class="sidebar-title" style="margin-bottom:8px">📊 Opciones</div>
+        <button onclick="exportChat()" style="width:100%;padding:8px;margin-bottom:6px;background:rgba(96,165,250,0.1);border:1px solid rgba(96,165,250,0.25);border-radius:6px;color:var(--text);cursor:pointer;font-size:12px;transition:all 0.2s">📥 Exportar chat</button>
+        <button onclick="clearChat()" style="width:100%;padding:8px;background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.25);border-radius:6px;color:#F87171;cursor:pointer;font-size:12px;transition:all 0.2s">🗑️ Limpiar</button>
+      </div>
+
+      <div>
+        <div class="sidebar-title" style="margin-bottom:8px">Go en acción</div>
+        <div class="concepts-box">
+          <div class="concept-item">
+            <span class="concept-kw">goroutine</span>
+            <span>Una por cliente (Read + Write)</span>
+          </div>
+          <div class="concept-item">
+            <span class="concept-kw">channel</span>
+            <span>Broadcast, Register, Send</span>
+          </div>
+          <div class="concept-item">
+            <span class="concept-kw">select</span>
+            <span>Hub multiplexa eventos</span>
+          </div>
+          <div class="concept-item">
+            <span class="concept-kw">map</span>
+            <span>Salas y clientes activos</span>
+          </div>
+          <div class="concept-item">
+            <span class="concept-kw">defer</span>
+            <span>Cleanup al desconectar</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let ws = null;
+  let myUsername = '';
+  let myRoom = '';
+
+  // ── TASK 8.1: Reconnect state ────────────────────────────────────────
+  let reconnectAttempt = 0;
+  let reconnectTimer = null;
+  let unreadCount = 0;
+  let soundEnabled = true;
+  let userCount = 0;
+  let filteredUser = null;
+  const originalTitle = document.title;
+  const allMessages = [];
+
+  // ── TASK 8.5: Typing indicator state ────────────────────────────────
+  const typingTimers = {};
+
+  // Paleta de colores para avatares
+  const COLORS = ['#60A5FA','#34D399','#FBBF24','#F472B6','#A78BFA','#FB923C'];
+  const userColors = {};
+
+  function getColor(username) {
+    if (!userColors[username]) {
+      userColors[username] = COLORS[Object.keys(userColors).length % COLORS.length];
+    }
+    return userColors[username];
+  }
+
+  // ── CONECTAR (login entry point) ─────────────────────────────────────
+  function connect() {
+    const username = document.getElementById('input-username').value.trim();
+    const room = document.getElementById('input-room').value.trim() || 'General';
+    const errEl = document.getElementById('login-error');
+
+    if (!username) {
+      errEl.textContent = 'Escribe tu nombre de usuario';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    myUsername = username;
+    myRoom = room;
+
+    // Show chat screen before first connection
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('chat-screen').style.display = 'flex';
+    document.getElementById('header-room').textContent = '# ' + room;
+
+    reconnectAttempt = 0;
+    requestNotificationPermission();
+    createWebSocket(myUsername, myRoom);
+  }
+
+  // ── TASK 8.1: WebSocket factory with reconnect logic ─────────────────
+  function createWebSocket(username, room) {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const url = `${proto}://${location.host}/ws?username=${encodeURIComponent(username)}&room=${encodeURIComponent(room)}`;
+
+    ws = new WebSocket(url);
+
+    ws.onopen = () => {
+      // Cancel any pending reconnect timer
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+
+      // If this was a reconnect (not the first connect), show success message
+      if (reconnectAttempt > 0) {
+        addSystemMessage('Reconectado ✓');
+        // Task 8.2: re-enable input on successful reconnect
+        document.getElementById('msg-input').disabled = false;
+        document.getElementById('send-btn').disabled = false;
+      }
+
+      reconnectAttempt = 0;
+      setStatus('connected');
+      document.getElementById('msg-input').focus();
+    };
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      handleMessage(msg);
+    };
+
+    ws.onclose = (event) => {
+      setStatus('disconnected');
+
+      // Code 1000 = intentional close — do NOT reconnect
+      if (event.code === 1000) {
+        if (reconnectTimer !== null) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        return;
+      }
+
+      // Exponential backoff with jitter (Task 8.1 + Req 12.2)
+      const delay = Math.min(30000, 1000 * Math.pow(2, reconnectAttempt)) + Math.random() * 1000;
+      reconnectAttempt++;
+
+      if (reconnectAttempt <= 10) {
+        // Task 8.2: disable input while reconnecting
+        document.getElementById('msg-input').disabled = true;
+        document.getElementById('send-btn').disabled = true;
+
+        setStatus('reconnecting');
+        addSystemMessage(`Reconectando en ${Math.round(delay / 1000)}s...`);
+        reconnectTimer = setTimeout(() => createWebSocket(username, room), delay);
+      } else {
+        addSystemMessage('No se pudo reconectar. Recarga la página.');
+      }
+    };
+
+    ws.onerror = (err) => {
+      // Just log — onclose fires after onerror
+      console.error('WebSocket error:', err);
+    };
+  }
+
+  // ── DESCONECTAR ──────────────────────────────────────────────────────
+  function disconnect() {
+    // Cancel any pending reconnect before closing with code 1000
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    reconnectAttempt = 0;
+
+    if (ws) ws.close(1000, 'User left');
+    document.getElementById('chat-screen').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('messages').innerHTML = '';
+    document.getElementById('login-error').style.display = 'none';
+    document.getElementById('typing-indicator').style.display = 'none';
+    document.getElementById('search-input').value = '';
+    filteredUser = null;
+    allMessages.length = 0;
+    // Re-enable inputs for next session
+    document.getElementById('msg-input').disabled = false;
+    document.getElementById('send-btn').disabled = false;
+  }
+
+  // ── ENVIAR MENSAJE ───────────────────────────────────────────────────
+  function sendMessage() {
+    const input = document.getElementById('msg-input');
+    const content = input.value.trim();
+    if (!content || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+    // Task 8.6: /pm command for private messages
+    if (content.startsWith('/pm ')) {
+      const parts = content.slice(4).split(' ');
+      const to = parts[0];
+      const pmContent = parts.slice(1).join(' ');
+      if (to && pmContent) {
+        ws.send(JSON.stringify({ type: 'private', to, content: pmContent }));
+        addSystemMessage(`→ Mensaje privado a ${to}: ${pmContent}`);
+      }
+    } else {
+      ws.send(JSON.stringify({ content }));
+    }
+
+    input.value = '';
+    input.focus();
+  }
+
+  // ── MANEJAR MENSAJES DEL SERVIDOR ────────────────────────────────────
+  function handleMessage(msg) {
+    if (msg.type === 'chat' || msg.type === 'private') {
+      maybeNotifyMessage(msg);
+    }
+
+    switch (msg.type) {
+      case 'chat':
+        addChatMessage(msg, false);
+        break;
+
+      // Task 8.4: history messages
+      case 'history':
+        addChatMessage(msg, true);
+        break;
+
+      case 'join':
+        addSystemMessage(msg.content);
+        if (msg.users) {
+          updateUserList(msg.users);
+          updateUserCount(msg.users.length);
+        }
+        break;
+
+      case 'leave':
+        addSystemMessage(msg.content);
+        if (msg.users) {
+          updateUserList(msg.users);
+          updateUserCount(msg.users.length);
+        }
+        // Task 8.5: clear typing timer for user who left
+        if (msg.username) {
+          clearTypingTimer(msg.username);
+          updateTypingIndicator();
+        }
+        break;
+
+      case 'users':
+        updateUserList(msg.users);
+        break;
+
+      // Task 8.5: typing indicator
+      case 'typing':
+        if (msg.username !== myUsername) {
+          showTyping(msg.username);
+        }
+        break;
+
+      // Task 8.6: incoming private message
+      case 'private':
+        addPrivateMessage(msg);
+        break;
+
+      case 'error':
+        addSystemMessage('⚠ ' + msg.content);
+        break;
+    }
+  }
+
+  // ── RENDERIZAR BURBUJA DE CHAT ───────────────────────────────────────
+  // Task 8.4: isHistory parameter dims the message and adds a history class
+  function addChatMessage(msg, isHistory) {
+    allMessages.push(msg);
+    
+    const isOwn = msg.username === myUsername;
+    const color = getColor(msg.username);
+    const time = new Date(msg.timestamp).toLocaleTimeString('es', {
+      hour: '2-digit', minute: '2-digit'
+    });
+
+    const div = document.createElement('div');
+    const historyClass = isHistory ? ' msg-history' : '';
+    div.className = `msg ${isOwn ? 'own' : 'other'}${historyClass}`;
+    div.setAttribute('data-username', msg.username);
+    div.setAttribute('data-content', msg.content.toLowerCase());
+
+    const prefix = isHistory ? '📜 ' : '';
+
+    div.innerHTML = `
+      ${!isOwn ? `
+        <div class="msg-meta" onclick="filterByUser('${escapeHTML(msg.username)}')" style="cursor:pointer;opacity:0.8">
+          <div class="msg-avatar" style="background:${color}20;color:${color}">
+            ${msg.username[0].toUpperCase()}
+          </div>
+          <span style="color:${color};font-weight:600">${escapeHTML(msg.username)}</span>
+        </div>
+      ` : ''}
+      <div class="msg-bubble">${prefix}${escapeHTML(msg.content)}</div>
+      <div class="msg-time">${time}</div>
+    `;
+
+    document.getElementById('messages').appendChild(div);
+    scrollToBottom();
+  }
+
+  // ── TASK 8.6: Render private message bubble ──────────────────────────
+  function addPrivateMessage(msg) {
+    allMessages.push(msg);
+    
+    const isOwn = msg.username === myUsername;
+    const color = getColor(msg.username);
+    const time = new Date(msg.timestamp).toLocaleTimeString('es', {
+      hour: '2-digit', minute: '2-digit'
+    });
+
+    const div = document.createElement('div');
+    div.className = `msg ${isOwn ? 'own' : 'other'}`;
+    div.setAttribute('data-username', msg.username);
+    div.setAttribute('data-content', msg.content.toLowerCase());
+    
+    div.innerHTML = `
+      ${!isOwn ? `
+        <div class="msg-meta">
+          <div class="msg-avatar" style="background:${color}20;color:${color}">
+            ${msg.username[0].toUpperCase()}
+          </div>
+          <span style="color:${color};font-weight:600">${escapeHTML(msg.username)}</span>
+        </div>
+      ` : ''}
+      <div class="msg-bubble private-msg">🔒 [privado] ${escapeHTML(msg.username)}: ${escapeHTML(msg.content)}</div>
+      <div class="msg-time">${time}</div>
+    `;
+
+    document.getElementById('messages').appendChild(div);
+    scrollToBottom();
+  }
+
+  // ── MENSAJE DEL SISTEMA ──────────────────────────────────────────────
+  function addSystemMessage(text) {
+    const div = document.createElement('div');
+    div.className = 'msg-system';
+    div.innerHTML = `<span>${escapeHTML(text)}</span>`;
+    document.getElementById('messages').appendChild(div);
+    scrollToBottom();
+  }
+
+  // ── LISTA DE USUARIOS ────────────────────────────────────────────────
+  function updateUserList(users) {
+    const list = document.getElementById('users-list');
+    list.innerHTML = '';
+
+    users.forEach(u => {
+      const item = document.createElement('div');
+      item.className = 'user-item' + (u !== myUsername ? ' clickable' : '');
+      if (u !== myUsername) {
+        item.title = `Haz clic para enviar un mensaje privado a ${u}`;
+        item.addEventListener('click', () => fillPrivateMessage(u));
+      }
+
+      const dot = document.createElement('div');
+      dot.className = 'user-dot';
+      dot.style.background = getColor(u);
+
+      const label = document.createElement('span');
+      label.style.color = getColor(u);
+      label.style.fontWeight = u === myUsername ? '700' : '400';
+      label.textContent = `${u} ${u === myUsername ? '(tú)' : ''}`;
+
+      item.appendChild(dot);
+      item.appendChild(label);
+      list.appendChild(item);
+    });
+  }
+
+  function updateUserCount(count) {
+    userCount = count;
+    const counter = document.getElementById('user-count');
+    if (counter) {
+      counter.textContent = `👥 ${count} en la sala`;
+    }
+  }
+
+  function filterMessages() {
+    const search = document.getElementById('search-input').value.toLowerCase();
+    const msgs = document.querySelectorAll('.msg');
+    
+    msgs.forEach(msg => {
+      const content = msg.getAttribute('data-content');
+      const username = msg.getAttribute('data-username');
+      const matchesSearch = !search || content.includes(search);
+      const matchesUser = !filteredUser || username === filteredUser;
+      
+      msg.style.display = (matchesSearch && matchesUser) ? 'flex' : 'none';
+    });
+  }
+
+  function filterByUser(user) {
+    if (filteredUser === user) {
+      filteredUser = null;
+      document.getElementById('search-input').value = '';
+    } else {
+      filteredUser = user;
+      document.getElementById('search-input').value = `De: ${user}`;
+    }
+    filterMessages();
+  }
+
+  function exportChat() {
+    const data = {
+      room: myRoom,
+      exportedAt: new Date().toISOString(),
+      messages: allMessages.map(m => ({
+        username: m.username,
+        type: m.type,
+        content: m.content,
+        timestamp: m.timestamp,
+        to: m.to
+      }))
+    };
+    
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chat-${myRoom}-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function clearChat() {
+    if (confirm('¿Estás seguro de que quieres limpiar el chat?')) {
+      document.getElementById('messages').innerHTML = '';
+      allMessages.length = 0;
+    }
+  }
+
+  // ── TASK 8.5: Typing indicator helpers ──────────────────────────────
+  function showTyping(username) {
+    // Reset the 2-second hide timer for this user
+    if (typingTimers[username]) {
+      clearTimeout(typingTimers[username]);
+    }
+    typingTimers[username] = setTimeout(() => {
+      delete typingTimers[username];
+      updateTypingIndicator();
+    }, 2000);
+    updateTypingIndicator();
+  }
+
+  function clearTypingTimer(username) {
+    if (typingTimers[username]) {
+      clearTimeout(typingTimers[username]);
+      delete typingTimers[username];
+    }
+  }
+
+  function updateTypingIndicator() {
+    const indicator = document.getElementById('typing-indicator');
+    const typingUsers = Object.keys(typingTimers);
+    if (typingUsers.length === 0) {
+      indicator.style.display = 'none';
+      indicator.textContent = '';
+    } else {
+      const names = typingUsers.map(escapeHTML).join(', ');
+      indicator.textContent = `${names} ${typingUsers.length === 1 ? 'está' : 'están'} escribiendo...`;
+      indicator.style.display = 'block';
+    }
+  }
+
+  // ── TASK 8.3: Status indicator ───────────────────────────────────────
+  // Accepts 'connected', 'disconnected', or 'reconnecting'
+  function setStatus(state) {
+    const dot = document.getElementById('ws-dot');
+    const text = document.getElementById('ws-status-text');
+    if (state === 'connected') {
+      dot.className = 'ws-dot';
+      text.textContent = 'Conectado';
+    } else if (state === 'reconnecting') {
+      dot.className = 'ws-dot reconnecting';
+      text.textContent = 'Reconectando...';
+    } else {
+      dot.className = 'ws-dot off';
+      text.textContent = 'Desconectado';
+    }
+  }
+
+  function requestNotificationPermission() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+
+  function updateTitle() {
+    if (unreadCount > 0) {
+      document.title = `(${unreadCount}) ${originalTitle}`;
+    } else {
+      document.title = originalTitle;
+    }
+  }
+
+  function notifyUser(title, body) {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    try {
+      new Notification(title, { body });
+      if (soundEnabled) playNotificationSound();
+    } catch (err) {
+      console.error('Notification failed:', err);
+    }
+  }
+
+  function playNotificationSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 1000;
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.2);
+    } catch (err) {
+      // Fallback silencioso
+    }
+  }
+
+  function toggleTheme() {
+    document.documentElement.classList.toggle('light-theme');
+    localStorage.setItem('theme', document.documentElement.classList.contains('light-theme') ? 'light' : 'dark');
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    const btn = document.getElementById('sound-toggle');
+    btn.textContent = soundEnabled ? '🔔' : '🔇';
+    localStorage.setItem('soundEnabled', soundEnabled);
+  }
+
+  function maybeNotifyMessage(msg) {
+    if (document.visibilityState === 'visible') return;
+    if (!msg.username || msg.username === myUsername) return;
+
+    unreadCount += 1;
+    updateTitle();
+
+    const title = msg.type === 'private'
+      ? `Mensaje privado de ${msg.username}`
+      : `Nuevo mensaje de ${msg.username}`;
+
+    const body = msg.type === 'private'
+      ? msg.content
+      : `${msg.username}: ${msg.content}`;
+
+    notifyUser(title, body);
+  }
+
+  function resetNotifications() {
+    unreadCount = 0;
+    updateTitle();
+  }
+
+  function fillPrivateMessage(to) {
+    const input = document.getElementById('msg-input');
+    input.value = `/pm ${to} `;
+    input.focus();
+  }
+
+  function scrollToBottom() {
+    const el = document.getElementById('messages');
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function escapeHTML(str) {
+    return str
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  // Enter en el login + Task 8.5: send typing event on input
+  document.addEventListener('DOMContentLoaded', () => {
+    // Restore theme
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'light') {
+      document.documentElement.classList.add('light-theme');
+    }
+
+    // Restore sound setting
+    const savedSound = localStorage.getItem('soundEnabled');
+    if (savedSound === 'false') {
+      soundEnabled = false;
+      document.getElementById('sound-toggle').textContent = '🔇';
+    }
+
+    document.getElementById('input-room').addEventListener('keydown', e => {
+      if (e.key === 'Enter') connect();
+    });
+    document.getElementById('input-username').addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('input-room').focus();
+    });
+
+    // Task 8.5: typing indicator — send typing event to server
+    document.getElementById('msg-input').addEventListener('input', () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'typing' }));
+      }
+    });
+
+    window.addEventListener('focus', resetNotifications);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        resetNotifications();
+      }
+    });
+  });
+</script>
+</body>
+</html>
